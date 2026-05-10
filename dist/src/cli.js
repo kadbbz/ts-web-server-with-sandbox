@@ -1,23 +1,25 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import process from 'node:process';
-import { buildService } from './app-service.js';
-import { listViaHost, installViaHost, removeViaHost, statusViaHost } from './client.js';
+import { AppService } from './app-service.js';
 import { loadConfig } from './config.js';
 import { createHostServer } from './http-server.js';
 const program = new Command();
 program
     .name('sandstorm-server')
-    .description('Host and proxy audited Node.js apps from MinIO on a shared port.');
+    .description('Watch a directory, auto-load Node.js apps, and expose them on a shared port.')
+    .requiredOption('-c, --config <path>', 'Path to YAML config');
 program
     .command('start')
     .description('Start the host server')
     .action(async () => {
-    const service = await buildService();
+    const options = program.opts();
+    const config = await loadConfig(options.config);
+    const service = new AppService(config);
     await service.bootstrap();
     const server = createHostServer(service);
     server.listen(service.config.port, service.config.host ?? '127.0.0.1', () => {
-        console.log(`sandbox-webserver listening on http://${service.config.host ?? '127.0.0.1'}:${service.config.port}`);
+        console.log(`sandstorm-server listening on http://${service.config.host ?? '127.0.0.1'}:${service.config.port}`);
     });
     const shutdown = async () => {
         server.close();
@@ -38,45 +40,29 @@ program
     });
 });
 program
-    .command('install')
-    .requiredOption('--path <path>', 'Logical app path, for example will/app1')
-    .requiredOption('--bucket <bucket>', 'MinIO bucket')
-    .requiredOption('--object-key <objectKey>', 'MinIO object key')
-    .description('Install or replace an app from MinIO')
-    .action(async (commandOptions) => {
-    const config = await loadConfig();
-    const result = await installViaHost(config, {
-        path: commandOptions.path,
-        bucket: commandOptions.bucket,
-        objectKey: commandOptions.objectKey
-    });
-    console.log(JSON.stringify(result, null, 2));
-});
-program
-    .command('remove')
-    .requiredOption('--path <path>', 'Logical app path, for example will/app1')
-    .description('Remove an installed app')
-    .action(async (commandOptions) => {
-    const config = await loadConfig();
-    const result = await removeViaHost(config, { path: commandOptions.path });
-    console.log(JSON.stringify(result, null, 2));
-});
-program
     .command('list')
-    .description('List installed apps')
+    .description('List discovered apps')
     .action(async () => {
-    const config = await loadConfig();
-    const result = await listViaHost(config);
-    console.log(JSON.stringify(result, null, 2));
+    const options = program.opts();
+    const config = await loadConfig(options.config);
+    const response = await fetch(`http://${config.host ?? '127.0.0.1'}:${config.port}/_sandbox/apps`);
+    if (!response.ok) {
+        throw new Error(await response.text());
+    }
+    console.log(JSON.stringify(await response.json(), null, 2));
 });
 program
     .command('status')
     .requiredOption('--path <path>', 'Logical app path, for example will/app1')
     .description('Show app status')
     .action(async (commandOptions) => {
-    const config = await loadConfig();
-    const result = await statusViaHost(config, { path: commandOptions.path });
-    console.log(JSON.stringify(result, null, 2));
+    const options = program.opts();
+    const config = await loadConfig(options.config);
+    const response = await fetch(`http://${config.host ?? '127.0.0.1'}:${config.port}/_sandbox/status/${encodeURIComponent(commandOptions.path)}`);
+    if (!response.ok) {
+        throw new Error(await response.text());
+    }
+    console.log(JSON.stringify(await response.json(), null, 2));
 });
 program.parseAsync(process.argv).catch((error) => {
     console.error(error instanceof Error ? error.message : String(error));

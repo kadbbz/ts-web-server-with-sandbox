@@ -1,12 +1,4 @@
 import { createServer } from 'node:http';
-async function readJsonBody(req) {
-    const chunks = [];
-    for await (const chunk of req) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-    const body = Buffer.concat(chunks).toString('utf8');
-    return JSON.parse(body || '{}');
-}
 function sendJson(res, statusCode, payload) {
     const body = `${JSON.stringify(payload, null, 2)}\n`;
     res.writeHead(statusCode, {
@@ -31,16 +23,9 @@ export function createHostServer(service) {
                 sendJson(res, 200, await service.list());
                 return;
             }
-            if (requestUrl.pathname === '/_sandbox/install' && req.method === 'POST') {
-                sendJson(res, 200, await service.install(await readJsonBody(req)));
-                return;
-            }
-            if (requestUrl.pathname === '/_sandbox/remove' && req.method === 'POST') {
-                sendJson(res, 200, await service.remove(await readJsonBody(req)));
-                return;
-            }
-            if (requestUrl.pathname === '/_sandbox/status' && req.method === 'POST') {
-                const status = await service.status(await readJsonBody(req));
+            if (requestUrl.pathname.startsWith('/_sandbox/status/') && req.method === 'GET') {
+                const appPath = decodeURIComponent(requestUrl.pathname.slice('/_sandbox/status/'.length));
+                const status = await service.status({ path: appPath });
                 if (!status) {
                     sendText(res, 404, 'Not found');
                     return;

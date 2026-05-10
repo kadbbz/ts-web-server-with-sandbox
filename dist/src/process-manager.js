@@ -25,23 +25,19 @@ async function waitForPort(port, timeoutMs) {
         if (ready) {
             return;
         }
-        await sleep(250);
+        await sleep(200);
     }
     throw new Error(`Timed out waiting for app port ${port}`);
 }
 export class ProcessManager {
-    config;
     processes = new Map();
-    constructor(config) {
-        this.config = config;
-    }
     async start(record) {
         await mkdir(record.logDir, { recursive: true });
         const stdoutFile = createWriteStream(path.join(record.logDir, 'stdout.log'), { flags: 'a' });
         const stderrFile = createWriteStream(path.join(record.logDir, 'stderr.log'), { flags: 'a' });
-        const entryPath = path.join(record.deployDir, record.entry);
+        const entryPath = path.join(record.sourceDir, record.entry);
         const child = spawn(process.execPath, [entryPath], {
-            cwd: record.deployDir,
+            cwd: record.sourceDir,
             env: {
                 ...process.env,
                 HOST: '127.0.0.1',

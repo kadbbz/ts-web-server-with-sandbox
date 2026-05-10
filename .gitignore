@@ -3,3 +3,5 @@ dist/
 __pycache__/
 *.pyc
 .DS_Store
+/tests/fast/__pycache__
+/tests/full/__pycache__
