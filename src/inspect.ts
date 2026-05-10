@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import type { SandboxMetadata } from './types.js';
 import { exists } from './utils.js';
 
 const ENTRY_CANDIDATES = [
@@ -18,10 +17,10 @@ const ENTRY_CANDIDATES = [
   path.join('src', 'index.js')
 ];
 
-export async function inspectBundle(bundleDir: string): Promise<SandboxMetadata> {
-  const packageJsonPath = path.join(bundleDir, 'package.json');
+export async function inspectAppSource(appDir: string): Promise<{ entry: string }> {
+  const packageJsonPath = path.join(appDir, 'package.json');
   if (!(await exists(packageJsonPath))) {
-    throw new Error('package.json is required in the bundle');
+    throw new Error('package.json is required');
   }
 
   const packageJson = JSON.parse(await readFile(packageJsonPath, 'utf8')) as {
@@ -34,13 +33,11 @@ export async function inspectBundle(bundleDir: string): Promise<SandboxMetadata>
   );
 
   for (const candidate of candidates) {
-    const fullPath = path.resolve(bundleDir, candidate);
-    if (fullPath.startsWith(bundleDir) && (await exists(fullPath))) {
-      return {
-        entry: path.relative(bundleDir, fullPath)
-      };
+    const fullPath = path.resolve(appDir, candidate);
+    if (fullPath.startsWith(appDir) && (await exists(fullPath))) {
+      return { entry: path.relative(appDir, fullPath) };
     }
   }
 
-  throw new Error('Bundle does not contain a valid entry file');
+  throw new Error('No valid app entry file found');
 }

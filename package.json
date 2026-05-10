@@ -2,7 +2,7 @@
   "name": "@openclaw/sandstorm-server",
   "version": "0.1.0",
   "private": false,
-  "description": "A TypeScript CLI host server that installs audited Node.js web apps from MinIO and exposes them on a shared port.",
+  "description": "A TypeScript CLI host server that watches a directory, auto-loads Node.js apps, and exposes them on a shared port.",
   "type": "module",
   "bin": {
     "sandstorm-server": "./dist/src/cli.js"
@@ -20,12 +20,10 @@
   },
   "dependencies": {
     "commander": "^14.0.1",
-    "tar": "^7.4.3",
-    "yauzl": "^3.2.0"
+    "yaml": "^2.8.1"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
-    "@types/yauzl": "^2.10.3",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }

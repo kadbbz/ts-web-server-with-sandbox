@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { request as httpRequest } from 'node:http';
-import type { HostConfig, RegistryRecord } from './types.js';
+import type { AppRecord } from './types.js';
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -33,7 +33,7 @@ async function waitForPort(port: number, timeoutMs: number): Promise<void> {
       return;
     }
 
-    await sleep(250);
+    await sleep(200);
   }
 
   throw new Error(`Timed out waiting for app port ${port}`);
@@ -42,16 +42,15 @@ async function waitForPort(port: number, timeoutMs: number): Promise<void> {
 export class ProcessManager {
   private readonly processes = new Map<string, ChildProcess>();
 
-  constructor(private readonly config: HostConfig) {}
-
-  async start(record: RegistryRecord): Promise<{ pid: number }> {
+  async start(record: AppRecord): Promise<{ pid: number }> {
     await mkdir(record.logDir, { recursive: true });
 
     const stdoutFile = createWriteStream(path.join(record.logDir, 'stdout.log'), { flags: 'a' });
     const stderrFile = createWriteStream(path.join(record.logDir, 'stderr.log'), { flags: 'a' });
-    const entryPath = path.join(record.deployDir, record.entry);
+    const entryPath = path.join(record.sourceDir, record.entry);
+
     const child = spawn(process.execPath, [entryPath], {
-      cwd: record.deployDir,
+      cwd: record.sourceDir,
       env: {
         ...process.env,
         HOST: '127.0.0.1',

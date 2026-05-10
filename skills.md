@@ -1,27 +1,30 @@
-# Skill: Generate Bundles for Sandstorm Server
+# Skill: Generate Apps for Sandstorm Server
 
-Use this guide when generating a Node.js web app bundle for `sandstorm-server`.
+Use this guide when generating a Node.js web app that will run inside `sandstorm-server`.
 
 ## Goal
 
-Produce a `.zip` file that can be installed by IT with:
+Produce a plain project directory that IT can place under the watched root directory.
 
-```bash
-sandstorm-server install --path <logical-path> --bucket <bucket> --object-key <object-key>
+Example:
+
+```text
+apps/will/app1
+```
+
+After the directory appears under the watched root, the server will load it automatically and expose it at:
+
+```text
+/will/app1
 ```
 
 ## Hard Requirements
 
-The bundle must satisfy all of the following:
+The generated app must satisfy all of the following:
 
 1. The app must be a Node.js web app.
-2. The archive format must be `.zip`.
-3. The archive must contain exactly one top-level folder.
-4. Inside that top-level folder, include:
-   - `package.json`
-   - the app entry file
-   - any runtime assets
-5. `package.json` must include:
+2. The project directory must include `package.json`.
+3. `package.json` should include:
 
 ```json
 {
@@ -33,22 +36,25 @@ The bundle must satisfy all of the following:
 }
 ```
 
-6. The app must listen on:
+4. The app must listen on:
    - `HOST`
    - `PORT`
-7. The app must respect:
+5. The app must respect:
    - `SITE_BASE_PATH`
    - `SITE_DATA_DIR`
+6. The project must not require `node_modules` to be copied into the watched folder.
 
 ## Routing Rules
 
-The deployed URL is not the domain root. If IT installs with:
+The app is mounted below a path prefix, not at domain root.
+
+If the folder is:
 
 ```text
---path will/app1
+will/app1
 ```
 
-the external URL becomes:
+the external base path is:
 
 ```text
 /will/app1
@@ -61,9 +67,7 @@ So the app must:
 3. avoid hardcoded root-relative URLs like `/main.js`
 4. avoid redirects to `/`
 
-## Server Pattern
-
-Preferred server shape:
+## Preferred Server Pattern
 
 ```js
 import { createServer } from 'node:http';
@@ -78,29 +82,19 @@ createServer((req, res) => {
 }).listen(port, host);
 ```
 
-## Packaging Rules
+## Project Rules
 
-Before zipping:
+The generated directory should:
 
-1. include all runtime files
-2. do not include secrets
-3. do not include `node_modules`
-4. do not use absolute paths inside the archive
-5. do not include `../` path traversal entries
-
-Required output shape:
-
-```text
-my-app.zip
-  my-app/
-    package.json
-    server.js
-    public/
-```
+1. include only runtime source files
+2. exclude secrets
+3. exclude `node_modules`
+4. use a stable entry file such as `server.js`
+5. work when copied directly into the watched root tree
 
 ## Prompting Guidance for OpenClaw or Pi-Mono
 
-When generating the app, instruct the model with constraints like:
+Use constraints like:
 
 ```text
 Generate a Node.js app for sandstorm-server.
@@ -108,6 +102,6 @@ Use ESM.
 Set package.json sandboxSite.entry to server.js.
 Read HOST, PORT, SITE_BASE_PATH, and SITE_DATA_DIR from env.
 Do not hardcode root-relative asset paths.
-Output a single-folder zip-ready project.
+Output a plain project directory, not a zip file.
 Do not include node_modules.
 ```
